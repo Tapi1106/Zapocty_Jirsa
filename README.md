@@ -1,6 +1,8 @@
-# Zápočtové úkoly – OWASP Juice Shop a paleta barev
+# Zápočtové úkoly – PowerShell 2026
 
-Vypracováno a ověřeno 23. 10. 2026. Níže je postup pro zopakování první úlohy přímo ve vývojářské konzoli prohlížeče. Snímky dokládají nalezený produkt, košík, přijatou slevu a dokončenou objednávku.
+Vypracování všech zadaných úloh. Úlohy 1 a 2 byly ověřeny 23. 10. 2026. Níže je postup pro zopakování první úlohy přímo ve vývojářské konzoli prohlížeče; snímky dokládají nalezený produkt, košík, přijatou slevu a dokončenou objednávku. Úlohy 3–6 jsou zpracovány jako samostatné PowerShell skripty.
+
+Přenositelné skripty (úloha 3 a 4) byly ověřeny spuštěním v PowerShellu 7; výstupy odpovídají zadání (palindromy i kontrolní text 219 znaků / 77 samohlásek / 31 slov). Úlohy 5 a 6 jsou čistě pro Windows (CIM, popisky disků, účty, registry, NumLock) – jejich syntaxe byla ověřena parserem PowerShellu a skripty ve výchozím stavu pouze vypisují, zapisové změny provádějí jen s parametrem `-Proved` (u 5 a 6) spuštěným jako Správce.
 
 ## 1. Vánoční speciál 2014 a sleva 50 %
 
@@ -292,10 +294,105 @@ Při ověření parser nenašel chyby. Spuštění skriptu i kontrola volání `
 
 Konkrétní odstíny určuje barevné téma terminálu. Černý text ve druhém sloupci může být na tmavém výchozím pozadí špatně viditelný; pro zobrazení černé barvy lze použít světlejší pozadí konzole. Původní obrázek `screenshots/05-paleta.jpg` zachycuje starší Bash řešení a není dokladem výstupu tohoto PowerShell skriptu.
 
+## 3. Aliasy np a ct – záloha do JSON a XML
+
+### Zadání
+
+Vytvořit alias `np` (notepad.exe) a `ct` (control.exe). Oba zálohovat do formátu JSON i XML, poté smazat a obnovit z JSON, znovu smazat a obnovit z XML.
+
+### Řešení
+
+Hotový skript je [aliasy.ps1](aliasy.ps1). Postupuje přesně podle zadání a po každém kroku vypíše aktuální stav obou aliasů:
+
+1. `New-Alias` vytvoří `np -> notepad.exe` a `ct -> control.exe`.
+2. Dvojice `Name` + `Definition` se uloží přes `ConvertTo-Json` do `aliasy.json` a přes `Export-Clixml` do `aliasy.clixml` (nativní XML formát PowerShellu).
+3. `Remove-Item Alias:\np, Alias:\ct` oba aliasy smaže.
+4. Obnova z JSON: `Get-Content | ConvertFrom-Json` a znovu `New-Alias`.
+5. Opětovné smazání a obnova z XML přes `Import-Clixml`.
+
+### Spuštění
+
+```powershell
+.\aliasy.ps1
+```
+
+Ověřeno spuštěním v PowerShellu 7 – celý cyklus (vytvoření → záloha → smazání → obnova z JSON → smazání → obnova z XML) proběhl a aliasy byly pokaždé správně obnoveny.
+
+## 4. Práce s řetězci
+
+### 4a) Palindrom
+
+Skript [palindrom.ps1](palindrom.ps1) ověří, zda je text palindrom. Nehledí na velikost písmen, mezery, interpunkci ani diakritiku (diakritika se odstraní přes normalizaci `FormD`), zbývající písmena a číslice se otočí a porovnají.
+
+```powershell
+.\palindrom.ps1                         # spustí testy ze zadání
+.\palindrom.ps1 -Text "Kobyla má malý bok"
+```
+
+Ověřený výstup pro zadané texty:
+
+| Text | Výsledek |
+| --- | --- |
+| Jelenovi pivo nelej | JE palindrom |
+| Kobyla má malý bok | JE palindrom |
+| Kupředu udeř puk | JE palindrom |
+| Dal kopat Ota poklad | JE palindrom |
+| Toto není palindrom | NENÍ palindrom |
+
+### 4b) Rozbor textu
+
+Skript [analyza-textu.ps1](analyza-textu.ps1) vypíše počet znaků s mezerami i bez mezer, počet samohlásek (včetně české diakritiky a *y/ý*, *ě*) a počet slov.
+
+```powershell
+.\analyza-textu.ps1               # text zadá uživatel v terminálu
+.\analyza-textu.ps1 -Test         # kontrolní text ze zadání
+```
+
+Ověřený výstup pro kontrolní text ze zadání:
+
+```text
+Pocet znaku s mezerami : 219
+Pocet znaku bez mezer  : 189
+Pocet samohlasek       : 77
+Pocet slov             : 31
+```
+
+Hodnoty **219 znaků, 77 samohlásek a 31 slov** přesně odpovídají zadání.
+
+## 5. CIM rozhraní
+
+Skript [cim.ps1](cim.ps1) řeší všechny tři podúlohy. Je určen pro Windows; ve výchozím stavu pouze vypisuje, zapisové změny (umístění faxu, přejmenování disku) provede jen s parametrem `-Proved` spuštěným jako Správce.
+
+```powershell
+.\cim.ps1              # jen zjištění a výpis
+.\cim.ps1 -Proved      # provede i změny (jako Správce)
+```
+
+- **5a – tiskárny:** třída pro správu tiskáren je `Win32_Printer`. Skript vypíše její vlastnosti přes `Get-CimClass` a změní vlastnost `Location` faxu pomocí `Set-CimInstance`.
+- **5b – disk C::** popisek disku je `VolumeName` třídy `Win32_LogicalDisk`. Skript zjistí název disku C: a přes `Set-CimInstance` ho případně přejmenuje na „System".
+- **5c – účty:** uzamčené účty se zjistí z vlastnosti `Lockout` třídy `Win32_UserAccount`, nikdy nepřihlášené z `Win32_NetworkLoginProfile` (prázdné `LastLogon`). Výsledek je porovnán s běžným příkazem `Get-LocalUser` (vlastnost `LastLogon`) a doplňkově s `net user`.
+
+## 6. PowerShell providers
+
+Skript [providers.ps1](providers.ps1) řeší obě podúlohy (Windows).
+
+```powershell
+.\providers.ps1              # výpis softwaru + zjištění NumLocku
+.\providers.ps1 -Proved      # případně i zapne NumLock (jako Správce)
+```
+
+- **6a – nainstalovaný software:** data se čtou přes **registry provider** ze tří různých zdrojů bez WMI/CIM – `HKLM ...\Uninstall` (64bit), `HKLM ...\Wow6432Node\...\Uninstall` (32bit) a `HKCU ...\Uninstall`; doplňkově ještě `Get-Package` (PackageManagement). Vše se spojí do jednoho seznamu a duplicity se odstraní přes `Group-Object` podle názvu.
+- **6b – NumLock před přihlášením:** stav klávesnice přihlašovací obrazovky je v registru v `HKEY_USERS\.DEFAULT\Control Panel\Keyboard`, hodnota `InitialKeyboardIndicators` (bit s hodnotou 2 = NumLock zapnutý). Skript hodnotu přečte, a pokud je NumLock vypnutý, s parametrem `-Proved` ho zapne (zachová ostatní bity).
+
 ## Přiložené soubory
 
-- [paleta.ps1](paleta.ps1) – PowerShell skript pro paletu 16 barev.
+- [aliasy.ps1](aliasy.ps1) – úloha 3: aliasy np/ct a záloha do JSON i XML.
+- [palindrom.ps1](palindrom.ps1) – úloha 4a: ověření palindromu.
+- [analyza-textu.ps1](analyza-textu.ps1) – úloha 4b: počet znaků, samohlásek a slov.
+- [cim.ps1](cim.ps1) – úloha 5: tiskárny, popisek disku a účty přes CIM.
+- [providers.ps1](providers.ps1) – úloha 6: seznam softwaru přes providery a NumLock.
+- [paleta.ps1](paleta.ps1) – úloha 2: PowerShell skript pro paletu 16 barev.
 - [overeni.json](overeni.json) – stručný záznam ověření bez hesel a přihlašovacích tokenů.
 - [screenshots](screenshots/) – skutečné snímky z místní aplikace a původní náhled Bash palety.
 
-Postup byl ověřen na místní instanci Juice Shopu. SQL injection zde slouží pouze jako řešení školního cvičení v úmyslně zranitelné aplikaci.
+Postup úlohy 1 byl ověřen na místní instanci Juice Shopu. SQL injection zde slouží pouze jako řešení školního cvičení v úmyslně zranitelné aplikaci.
